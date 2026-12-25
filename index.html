@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Приёмка товара на склад</title>
+  <style>
+    :root {
+      --bg: #f4f7fa;
+      --card: #ffffff;
+      --ink: #1f2a37;
+      --muted: #667085;
+      --accent: #2f5597;
+      --accent-2: #244672;
+      --line: #d7dee8;
+      --ok-bg: #e7f4ea;
+      --ok-text: #1f7a4d;
+      --warn-bg: #fff4cc;
+      --warn-text: #8a6100;
+      --bad-bg: #fce4e4;
+      --bad-text: #b42318;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.4;
+    }
+    .app { max-width: 520px; margin: 0 auto; padding: 14px 12px 32px; }
+    header { padding: 6px 4px 10px; }
+    h1 { margin: 0 0 4px; font-size: 24px; line-height: 1.2; color: var(--accent-2); }
+    .subtitle { margin: 0; color: var(--muted); font-size: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-top: 12px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    .hidden { display: none !important; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    input {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      padding: 12px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 16px;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47, 85, 151, 0.12); }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row > button { flex: 1 1 150px; }
+    button {
+      min-height: 48px;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button:disabled { opacity: 0.55; cursor: default; }
+    .primary { background: var(--accent); color: #fff; }
+    .primary:active { background: var(--accent-2); }
+    .secondary { background: #eef2f7; color: var(--accent-2); border: 1px solid var(--line); }
+    .reader {
+      margin-top: 12px;
+      min-height: 180px;
+      background: #0f172a;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .reader video { width: 100% !important; height: auto !important; display: block; }
+    .status { margin-top: 8px; font-size: 13px; color: var(--muted); min-height: 20px; }
+    .manual { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+    .manual input { margin-top: 0; }
+    .manual button { flex: 0 0 110px; }
+    .product-head { display: flex; gap: 16px; justify-content: space-between; }
+    .label { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; word-break: break-all; }
+    h2 { margin: 14px 0 4px; font-size: 20px; line-height: 1.25; }
+    h3 { margin: 14px 0 8px; font-size: 17px; }
+    .muted { color: var(--muted); margin: 0 0 12px; font-size: 14px; }
+    .warn, .result {
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    .warn { background: var(--warn-bg); color: var(--warn-text); }
+    .result.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .result.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .result.error { background: var(--bad-bg); color: var(--bad-text); }
+    .new-product { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .small { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    @media (max-width: 360px) {
+      .grid2 { grid-template-columns: 1fr; }
+      .product-head { flex-direction: column; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Приёмка товара</h1>
+      <p class="subtitle">Сканирование штрихкода камерой телефона</p>
+    </header>
+
+    <div id="boot" class="card">Загрузка настроек...</div>
+
+    <main id="main" class="hidden">
+      <section class="card">
+        <div class="grid2">
+          <label>Кладовщик
+            <input id="user" autocomplete="name" maxlength="80" placeholder="ФИО">
+          </label>
+          <label>Склад / ячейка
+            <input id="warehouse" maxlength="80" placeholder="Склад">
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <button id="startBtn" class="primary" type="button">Включить камеру</button>
+          <button id="stopBtn" class="secondary hidden" type="button">Остановить</button>
+        </div>
+        <div id="reader" class="reader"></div>
+        <div id="scanStatus" class="status">Камера выключена</div>
+        <div class="manual">
+          <input id="manualCode" inputmode="numeric" autocomplete="off" placeholder="Ввести штрихкод вручную">
+          <button id="manualBtn" class="secondary" type="button">Найти</button>
+        </div>
+        <div class="small">Разрешите доступ к камере в браузере. Сканируйте EAN-13, Code-128, QR или другой поддерживаемый код.</div>
+      </section>
+
+      <div id="result" class="result hidden"></div>
+
+      <section id="productCard" class="card hidden">
+        <div class="product-head">
+          <div>
+            <span class="label">Штрихкод</span>
+            <div id="pBarcode" class="mono"></div>
+          </div>
+          <div>
+            <span class="label">Артикул</span>
+            <div id="pArticle"></div>
+          </div>
+        </div>
+
+        <h2 id="pName"></h2>
+        <p id="pUnit" class="muted"></p>
+
+        <div id="notFound" class="warn hidden">Товар не найден в листе «Товары».</div>
+
+        <label>Количество
+          <input id="qty" type="number" inputmode="decimal" step="0.001" min="0.001" placeholder="Например, 10">
+        </label>
+        <label>Документ / поставщик
+          <input id="doc" autocomplete="off" maxlength="200" placeholder="Накладная, поставщик">
+        </label>
+        <label>Комментарий
+          <input id="comment" autocomplete="off" maxlength="300" placeholder="Необязательно">
+        </label>
+
+        <div class="row">
+          <button id="saveBtn" class="primary" type="button">Принять на склад</button>
+          <button id="cancelBtn" class="secondary" type="button">Отмена</button>
+        </div>
+
+        <div id="newProductBox" class="new-product hidden">
+          <h3>Новый товар</h3>
+          <label>Наименование
+            <input id="newName" autocomplete="off" maxlength="200" placeholder="Например, Коробка картонная">
+          </label>
+          <div class="grid2">
+            <label>Артикул
+              <input id="newArticle" autocomplete="off" maxlength="60" placeholder="Можно оставить пустым">
+            </label>
+            <label>Ед. изм.
+              <input id="newUnit" autocomplete="off" maxlength="20">
+            </label>
+          </div>
+          <button id="createBtn" class="primary" type="button">Создать товар и принять</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var settings = {
+        warehouse: "Основной склад",
+        allowNew: true,
+        defaultUnit: "шт"
+      };
+
+      var scanner = null;
+      var scannerLoading = false;
+      var busy = false;
+      var currentProduct = null;
+      var currentOpId = "";
+      var lastCode = "";
+      var lastScanAt = 0;
+      var SCANNER_CDN = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+      var SCANNER_CDN_FALLBACK = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
+
+      var el = {};
+      var IDS = [
+        "boot", "main", "user", "warehouse", "startBtn", "stopBtn", "reader",
+        "scanStatus", "manualCode", "manualBtn", "result", "productCard",
+        "pBarcode", "pArticle", "pName", "pUnit", "notFound", "qty", "doc",
+        "comment", "saveBtn", "cancelBtn", "newProductBox", "newName",
+        "newArticle", "newUnit", "createBtn"
+      ];
+
+      function $(id) { return document.getElementById(id); }
+
+      function storageGet(key) {
+        try { return window.localStorage.getItem(key) || ""; } catch (e) { return ""; }
+      }
+      function storageSet(key, value) {
+        try { window.localStorage.setItem(key, value); } catch (e) {}
+      }
+
+      function errorText(err) {
+        if (!err) return "Неизвестная ошибка";
+        if (typeof err === "string") return err;
+        return err.message || String(err);
+      }
+
+      function parseNumber(value) {
+        var s = String(value == null ? "" : value).replace(/\s/g, "").replace(",", ".");
+        var n = Number(s);
+        return isFinite(n) ? n : NaN;
+      }
+
+      function formatNumber(value) {
+        var n = Number(value);
+        if (!isFinite(n)) return "0";
+        return String(Math.round(n * 1000) / 1000).replace(".", ",");
+      }
+
+      function makeId() {
+        return "op-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      }
+
+      function configReady() {
+        var c = window.SKLAD_CONFIG;
+        return !!(c && c.apiUrl && c.apiUrl.indexOf("/exec") >= 0 &&
+          c.apiUrl.indexOf("PASTE_DEPLOYMENT_ID") < 0 && c.apiToken);
+      }
+
+      /**
+       * JSONP-вызов Apps Script Web App.
+       * action: settings | find | receipt | ping
+       */
+      function apiCall(action, params) {
+        return new Promise(function (resolve, reject) {
+          if (!configReady()) {
+            reject(new Error("Настройте config.js: укажите apiUrl и apiToken"));
+            return;
+          }
+
+          var callbackName = "__skladCb_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          var script = document.createElement("script");
+          var finished = false;
+          var timer = setTimeout(function () {
+            if (finished) return;
+            finished = true;
+            cleanup();
+            reject(new Error("Сервер не ответил за 20 секунд. Проверьте интернет и доступ к Web App."));
+          }, 20000);
+
+          function cleanup() {
+            clearTimeout(timer);
+            if (script.parentNode) script.parentNode.removeChild(script);
+            try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
+          }
+
+          window[callbackName] = function (data) {
+            if (finished) return;
+            finished = true;
+            cleanup();
+            resolve(data);
+          };
+
+          var url = window.SKLAD_CONFIG.apiUrl;
+          url += (url.indexOf("?") >= 0 ? "&" : "?");
+          url += "action=" + encodeURIComponent(action);
+          url += "&token=" + encodeURIComponent(window.SKLAD_CONFIG.apiToken);
+          url += "&callback=" + encodeURIComponent(callbackName);
+          Object.keys(params || {}).forEach(function (key) {
+            var value = params[key];
+            if (value !== undefined && value !== null) {
+              url += "&" + encodeURIComponent(key) + "=" + encodeURIComponent(String(value));
+            }
+          });
+
+          script.src = url;
+          script.async = true;
+          script.onerror = function () {
+            if (finished) return;
+            finished = true;
+            cleanup();
+            reject(new Error("Не удалось подключиться к API. Проверьте config.js, доступ к Web App и интернет."));
+          };
+          document.head.appendChild(script);
+        });
+      }
+
+      function setScanStatus(text) {
+        if (el.scanStatus) el.scanStatus.textContent = text;
+      }
+
+      function setResult(text, cls) {
+        if (!el.result) return;
+        if (!text) {
+          el.result.textContent = "";
+          el.result.className = "result hidden";
+          return;
+        }
+        el.result.textContent = text;
+        el.result.className = "result " + (cls || "warn");
+      }
+
+      function setButtonsDisabled(disabled) {
+        ["saveBtn", "createBtn", "cancelBtn"].forEach(function (id) {
+          if (el[id]) el[id].disabled = disabled;
+        });
+      }
+
+      function onInitError(err) {
+        if (el.boot) {
+          el.boot.textContent = "Не удалось загрузить настройки: " + errorText(err);
+          el.boot.classList.remove("hidden");
+        }
+      }
+
+      function onSettings(s) {
+        settings = s || settings;
+        if (el.boot) el.boot.classList.add("hidden");
+        if (el.main) el.main.classList.remove("hidden");
+
+        var savedWarehouse = storageGet("sklad_warehouse");
+        if (el.warehouse) el.warehouse.value = savedWarehouse || settings.warehouse || "Основной склад";
+        var savedUser = storageGet("sklad_user");
+        if (el.user && savedUser) el.user.value = savedUser;
+        if (el.newUnit) el.newUnit.value = settings.defaultUnit || "шт";
+        setScanStatus("Камера выключена");
+      }
+
+      function ensureScannerLib() {
+        if (window.Html5Qrcode) return Promise.resolve();
+        if (scannerLoading) {
+          return new Promise(function (resolve, reject) {
+            var tries = 0;
+            var timer = setInterval(function () {
+              tries++;
+              if (window.Html5Qrcode) {
+                clearInterval(timer);
+                resolve();
+              } else if (tries > 100) {
+                clearInterval(timer);
+                reject(new Error("Библиотека сканера не загрузилась"));
+              }
+            }, 100);
+          });
+        }
+        scannerLoading = true;
+        return new Promise(function (resolve, reject) {
+          var s = document.createElement("script");
+          s.src = SCANNER_CDN_FALLBACK;
+          s.async = true;
+          s.onload = function () {
+            scannerLoading = false;
+            if (window.Html5Qrcode) resolve();
+            else reject(new Error("Библиотека сканера не загрузилась"));
+          };
+          s.onerror = function () {
+            scannerLoading = false;
+            reject(new Error("Библиотека сканера не загрузилась. Проверьте интернет и CDN."));
+          };
+          document.head.appendChild(s);
+        });
+      }
+
+      function startScanner() {
+        if (busy || scanner) return;
+        if (el.startBtn) el.startBtn.disabled = true;
+        setScanStatus("Загружаем сканер...");
+
+        ensureScannerLib().then(function () {
+          if (scanner) return;
+          setScanStatus("Запрашиваем камеру...");
+          try {
+            scanner = new Html5Qrcode("reader");
+            return scanner.start(
+              { facingMode: "environment" },
+              { fps: 10, qrbox: { width: 260, height: 160 }, aspectRatio: 1.5 },
+              onScanSuccess,
+              function () {}
+            ).then(function () {
+              if (el.startBtn) {
+                el.startBtn.classList.add("hidden");
+                el.startBtn.disabled = false;
+              }
+              if (el.stopBtn) el.stopBtn.classList.remove("hidden");
+              setScanStatus("Наведите камеру на штрихкод");
+            });
+          } catch (e) {
+            scanner = null;
+            throw e;
+          }
+        }).catch(function (err) {
+          scanner = null;
+          if (el.startBtn) {
+            el.startBtn.disabled = false;
+            el.startBtn.classList.remove("hidden");
+          }
+          if (el.stopBtn) el.stopBtn.classList.add("hidden");
+          setScanStatus("Не удалось включить камеру: " + errorText(err) + ". Разрешите камеру в браузере.");
+        });
+      }
+
+      function stopScanner() {
+        if (!scanner) {
+          if (el.startBtn) {
+            el.startBtn.disabled = false;
+            el.startBtn.classList.remove("hidden");
+          }
+          if (el.stopBtn) el.stopBtn.classList.add("hidden");
+          return Promise.resolve();
+        }
+        var s = scanner;
+        scanner = null;
+        return s.stop().then(function () {
+          try { s.clear(); } catch (e) {}
+        }).catch(function () {}).then(function () {
+          if (el.startBtn) {
+            el.startBtn.disabled = false;
+            el.startBtn.classList.remove("hidden");
+          }
+          if (el.stopBtn) el.stopBtn.classList.add("hidden");
+        });
+      }
+
+      function onScanSuccess(decodedText) {
+        var text = String(decodedText || "").trim();
+        if (!text || busy) return;
+
+        var now = Date.now();
+        if (text === lastCode && now - lastScanAt < 2000) return;
+        lastCode = text;
+        lastScanAt = now;
+
+        busy = true;
+        setScanStatus("Код распознан: " + text);
+
+        stopScanner().then(function () {
+          lookupBarcode(text);
+        });
+      }
+
+      function lookupBarcode(code) {
+        code = String(code || "").trim();
+        if (!code) {
+          busy = false;
+          return;
+        }
+
+        setResult("", "");
+        setScanStatus("Ищем товар...");
+        busy = true;
+
+        apiCall("find", { barcode: code }).then(function (res) {
+          busy = false;
+          if (res && res.found) {
+            showProduct(res);
+          } else if (res && res.error) {
+            setResult(res.error, "error");
+            setScanStatus("Ошибка поиска");
+          } else {
+            showNotFound(code);
+          }
+        }).catch(function (err) {
+          busy = false;
+          setResult("Ошибка поиска: " + errorText(err), "error");
+          setScanStatus("Ошибка поиска");
+        });
+      }
+
+      function showProduct(p) {
+        currentProduct = {
+          found: true,
+          barcode: String(p.barcode || ""),
+          article: String(p.article || ""),
+          name: String(p.name || ""),
+          unit: String(p.unit || "")
+        };
+        currentOpId = makeId();
+
+        el.pBarcode.textContent = currentProduct.barcode;
+        el.pArticle.textContent = currentProduct.article || "—";
+        el.pName.textContent = currentProduct.name || "Без наименования";
+        el.pUnit.textContent = "Ед. изм.: " + (currentProduct.unit || settings.defaultUnit || "шт");
+        el.notFound.classList.add("hidden");
+        el.newProductBox.classList.add("hidden");
+        el.saveBtn.classList.remove("hidden");
+        el.saveBtn.disabled = false;
+        el.createBtn.classList.add("hidden");
+        el.productCard.classList.remove("hidden");
+
+        el.qty.value = "";
+        el.comment.value = "";
+        setResult("", "");
+        setScanStatus("Введите количество и нажмите «Принять на склад»");
+        setTimeout(function () { try { el.qty.focus(); } catch (e) {} }, 80);
+      }
+
+      function showNotFound(code) {
+        currentProduct = {
+          found: false,
+          barcode: code,
+          article: "",
+          name: "",
+          unit: ""
+        };
+        currentOpId = makeId();
+
+        el.pBarcode.textContent = code;
+        el.pArticle.textContent = "—";
+        el.pName.textContent = "Товар не найден";
+        el.pUnit.textContent = "";
+        el.notFound.classList.remove("hidden");
+        el.productCard.classList.remove("hidden");
+        el.qty.value = "";
+        el.comment.value = "";
+        el.saveBtn.classList.add("hidden");
+
+        if (settings.allowNew) {
+          el.newProductBox.classList.remove("hidden");
+          el.newName.value = "";
+          el.newArticle.value = "";
+          el.newUnit.value = settings.defaultUnit || "шт";
+          el.createBtn.classList.remove("hidden");
+          el.createBtn.disabled = false;
+          setResult("Штрихкод не найден. Заполните данные нового товара или добавьте его в лист «Товары».", "warn");
+          setScanStatus("Новый товар");
+        } else {
+          el.newProductBox.classList.add("hidden");
+          el.createBtn.classList.add("hidden");
+          setResult("Товар не найден. Создание новых товаров запрещено в настройках.", "warn");
+          setScanStatus("Товар не найден");
+        }
+      }
+
+      function resetProduct() {
+        currentProduct = null;
+        currentOpId = "";
+        el.productCard.classList.add("hidden");
+        el.qty.value = "";
+        el.comment.value = "";
+        el.saveBtn.disabled = false;
+        el.createBtn.disabled = false;
+        el.newProductBox.classList.add("hidden");
+      }
+
+      function submitReceipt(isNew) {
+        if (!currentProduct) return;
+
+        var user = String(el.user.value || "").trim();
+        if (!user) {
+          setResult("Укажите имя кладовщика.", "warn");
+          el.user.focus();
+          return;
+        }
+        storageSet("sklad_user", user);
+
+        var qty = parseNumber(el.qty.value);
+        if (!isFinite(qty) || qty <= 0) {
+          setResult("Количество должно быть больше 0.", "warn");
+          el.qty.focus();
+          return;
+        }
+
+        var warehouse = String(el.warehouse.value || "").trim() || settings.warehouse || "Основной склад";
+        storageSet("sklad_warehouse", warehouse);
+
+        var payload = {
+          barcode: currentProduct.barcode,
+          qty: qty,
+          warehouse: warehouse,
+          document: String(el.doc.value || "").trim(),
+          comment: String(el.comment.value || "").trim(),
+          user: user,
+          operationId: currentOpId,
+          article: "",
+          newProductName: "",
+          newProductUnit: ""
+        };
+
+        if (isNew) {
+          var newName = String(el.newName.value || "").trim();
+          if (!newName) {
+            setResult("Укажите наименование нового товара.", "warn");
+            el.newName.focus();
+            return;
+          }
+          payload.newProductName = newName;
+          payload.article = String(el.newArticle.value || "").trim();
+          payload.newProductUnit = String(el.newUnit.value || "").trim() || settings.defaultUnit || "шт";
+        }
+
+        setButtonsDisabled(true);
+        setScanStatus("Сохраняем...");
+
+        apiCall("receipt", payload).then(function (res) {
+          setButtonsDisabled(false);
+          if (res && res.ok) {
+            var item = res.item || currentProduct || {};
+            var unit = item.unit || "";
+            var msg;
+            if (res.duplicate) {
+              msg = "Эта операция уже была сохранена ранее.";
+            } else {
+              msg = (res.message || "Товар принят") + ": " + formatNumber(qty) + " " + unit +
+                ". Остаток: " + formatNumber(res.stock) + " " + unit + ".";
+            }
+            setResult(msg, "ok");
+            resetProduct();
+            setScanStatus("Можно сканировать следующий товар");
+            setTimeout(function () { startScanner(); }, 500);
+          } else {
+            setResult((res && res.error) || "Не удалось сохранить операцию.", "error");
+            setScanStatus("Ошибка сохранения");
+          }
+        }).catch(function (err) {
+          setButtonsDisabled(false);
+          setResult("Ошибка сохранения: " + errorText(err), "error");
+          setScanStatus("Ошибка сохранения");
+        });
+      }
+
+      function bindEvents() {
+        el.user.addEventListener("change", function () {
+          storageSet("sklad_user", String(el.user.value || "").trim());
+        });
+        el.warehouse.addEventListener("change", function () {
+          storageSet("sklad_warehouse", String(el.warehouse.value || "").trim());
+        });
+
+        el.startBtn.addEventListener("click", function () { startScanner(); });
+        el.stopBtn.addEventListener("click", function () {
+          stopScanner().then(function () { setScanStatus("Камера выключена"); });
+        });
+
+        el.manualBtn.addEventListener("click", function () {
+          var code = String(el.manualCode.value || "").trim();
+          if (code) lookupBarcode(code);
+        });
+        el.manualCode.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            el.manualBtn.click();
+          }
+        });
+
+        el.saveBtn.addEventListener("click", function () { submitReceipt(false); });
+        el.createBtn.addEventListener("click", function () { submitReceipt(true); });
+        el.cancelBtn.addEventListener("click", function () {
+          setResult("", "");
+          resetProduct();
+          setScanStatus("Камера выключена");
+        });
+
+        el.qty.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" && currentProduct && currentProduct.found) {
+            ev.preventDefault();
+            submitReceipt(false);
+          }
+        });
+      }
+
+      function init() {
+        IDS.forEach(function (id) { el[id] = $(id); });
+        bindEvents();
+
+        if (!configReady()) {
+          if (el.boot) el.boot.textContent = "Настройте config.js: укажите apiUrl (ссылка Web App, заканчивается на /exec) и apiToken (как в Code.gs).";
+          return;
+        }
+
+        apiCall("settings").then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || "Ошибка загрузки настроек");
+          onSettings(res.settings);
+        }).catch(onInitError);
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
